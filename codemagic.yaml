@@ -11,7 +11,7 @@ workflows:
         script: |
           set -e
           flutter pub get --enforce-lockfile
-          flutter build ios --simulator --debug --no-pub
+          flutter build ios --simulator --debug --no-pub --no-codesign --verbose
       - name: Capture iPhone and iPad screenshots
         script: |
           set -euo pipefail
