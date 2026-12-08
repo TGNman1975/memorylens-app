@@ -12,7 +12,7 @@ workflows:
           set -e
           flutter pub get --enforce-lockfile
           printf 'ARCHS = arm64\nEXCLUDED_ARCHS = x86_64\n' > /tmp/memorylens-simulator.xcconfig
-          XCODE_XCCONFIG_FILE=/tmp/memorylens-simulator.xcconfig flutter build ios --simulator --debug --no-pub --no-codesign --verbose
+          XCODE_XCCONFIG_FILE=/tmp/memorylens-simulator.xcconfig flutter build ios --simulator --debug --no-pub --no-codesign
       - name: Capture iPhone and iPad screenshots
         script: |
           set -euo pipefail
@@ -40,7 +40,7 @@ workflows:
             xcrun simctl bootstatus "$udid" -b
             xcrun simctl status_bar "$udid" override --time "9:41" \
               --dataNetwork wifi --wifiMode active --wifiBars 3 \
-              --cellularMode active --cellularBars 4 --batteryState unplugged --batteryLevel 100
+              --batteryState discharging --batteryLevel 100 || true
             xcrun simctl install "$udid" build/ios/iphonesimulator/Runner.app
             xcrun simctl launch "$udid" "$bundle"
             container="$(xcrun simctl get_app_container "$udid" "$bundle" data)"
