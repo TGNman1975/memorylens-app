@@ -120,7 +120,11 @@ class NotificationService {
 
     final timezoneInfo = await FlutterTimezone.getLocalTimezone();
 
-    tz.setLocalLocation(tz.getLocation(timezoneInfo.identifier));
+    final identifier = timezoneInfo.identifier;
+    final location = identifier == 'GMT'
+        ? tz.UTC
+        : tz.timeZoneDatabase.locations[identifier] ?? tz.UTC;
+    tz.setLocalLocation(location);
 
     const androidSettings = AndroidInitializationSettings(
       '@mipmap/ic_launcher',

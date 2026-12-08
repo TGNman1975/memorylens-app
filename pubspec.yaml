@@ -2,7 +2,7 @@ name: memory_lens
 description: "MemoryLens — save it, forget it."
 publish_to: 'none'
 
-version: 1.0.0+6
+version: 1.0.0+7
 
 environment:
   sdk: ^3.12.2
