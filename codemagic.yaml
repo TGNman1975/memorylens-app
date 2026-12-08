@@ -9,8 +9,10 @@ workflows:
       flutter: 3.44.7
       xcode: latest
       ios_signing:
-        distribution_type: app_store
-        bundle_identifier: com.tgnman1975.memorylens
+        provisioning_profiles:
+          - MemoryLens Build 5 Profile
+        certificates:
+          - MemoryLens Distribution
     scripts:
       - name: Install Flutter dependencies
         script: flutter pub get --enforce-lockfile
