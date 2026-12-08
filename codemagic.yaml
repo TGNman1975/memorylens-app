@@ -1,33 +1,73 @@
 workflows:
-  memorylens-build-6:
-    name: MemoryLens 1.0.0 build 6
+  memorylens-screenshots:
+    name: MemoryLens build 6 screenshots
     instance_type: mac_mini_m2
-    max_build_duration: 60
-    integrations:
-      app_store_connect: MemoryLens TestFlight
+    max_build_duration: 25
     environment:
       flutter: 3.44.7
-      xcode: latest
-      ios_signing:
-        provisioning_profiles:
-          - MemoryLens Build 5 Profile
-        certificates:
-          - MemoryLens Distribution
+      xcode: 27.2
     scripts:
-      - name: Install Flutter dependencies
-        script: flutter pub get --enforce-lockfile
-      - name: Apply iOS signing profiles
-        script: xcode-project use-profiles
-      - name: Build signed IPA
+      - name: Build the tested source for simulators
         script: |
-          flutter build ipa --release \
-            --build-name=1.0.0 --build-number=6 \
-            --export-options-plist="$HOME/export_options.plist"
+          set -e
+          flutter pub get --enforce-lockfile
+          flutter build ios --simulator --debug --no-pub
+      - name: Capture iPhone and iPad screenshots
+        script: |
+          set -euo pipefail
+          mkdir -p app-store-screenshots
+          xcrun simctl list devices available -j > /tmp/memorylens-simulators.json
+          choose_simulator() {
+            python3 - "$1" <<'PY'
+          import json, re, sys
+          with open("/tmp/memorylens-simulators.json") as source:
+              runtimes = json.load(source)["devices"]
+          for runtime, devices in reversed(list(runtimes.items())):
+              if ".iOS-" not in runtime:
+                  continue
+              for device in devices:
+                  if device.get("isAvailable") and re.fullmatch(sys.argv[1], device["name"]):
+                      print(device["udid"])
+                      sys.exit(0)
+          sys.exit("No suitable simulator: " + sys.argv[1])
+          PY
+          }
+          capture() {
+            local udid="$1" label="$2" bundle="com.tgnman1975.memorylens"
+            local container database
+            xcrun simctl boot "$udid"
+            xcrun simctl bootstatus "$udid" -b
+            xcrun simctl status_bar "$udid" override --time "9:41" \
+              --dataNetwork wifi --wifiMode active --wifiBars 3 \
+              --cellularMode active --cellularBars 4 --batteryState unplugged --batteryLevel 100
+            xcrun simctl install "$udid" build/ios/iphonesimulator/Runner.app
+            xcrun simctl launch "$udid" "$bundle"
+            container="$(xcrun simctl get_app_container "$udid" "$bundle" data)"
+            database="$container/Documents/memory_lens.sqlite"
+            for ((attempt=0; attempt<45; attempt++)); do
+              if [[ -f "$database" ]] && sqlite3 "$database" 'SELECT count(*) FROM folders;' >/dev/null 2>&1; then
+                break
+              fi
+              sleep 1
+            done
+            xcrun simctl terminate "$udid" "$bundle"
+            sqlite3 "$database" <<'SQL'
+          INSERT INTO memories (title, note, favourite, created_at, folder_id)
+          VALUES
+            ('Hallway paint colour', 'Soft sage, eggshell finish. Keep the sample for touch-ups.', 1, unixepoch('now'), (SELECT id FROM folders WHERE name_key = 'home')),
+            ('Parked on level 2', 'Blue zone, near the lift.', 0, unixepoch('now', '-1 hour'), (SELECT id FROM folders WHERE name_key = 'travel')),
+            ('Book to look for', 'The Thursday Murder Club. Check the library next visit.', 0, unixepoch('now', '-1 day'), (SELECT id FROM folders WHERE name_key = 'ideas')),
+            ('Garden filter size', 'Take the old filter along to compare.', 1, unixepoch('now', '-2 days'), (SELECT id FROM folders WHERE name_key = 'shopping'));
+          SQL
+            xcrun simctl launch "$udid" "$bundle"
+            sleep 8
+            xcrun simctl io "$udid" screenshot "app-store-screenshots/MemoryLens-$label.png"
+            sips -g pixelWidth -g pixelHeight "app-store-screenshots/MemoryLens-$label.png"
+            xcrun simctl shutdown "$udid"
+          }
+          iphone="$(choose_simulator 'iPhone (18 Pro|17 Pro|17|16 Pro|16|15 Pro|15|14 Pro)')"
+          ipad="$(choose_simulator 'iPad (Pro|Air) 13-inch.*')"
+          capture "$iphone" iPhone
+          capture "$ipad" iPad
     artifacts:
-      - build/ios/ipa/*.ipa
-      - /tmp/xcodebuild_logs/*.log
-    publishing:
-      app_store_connect:
-        auth: integration
-        submit_to_testflight: false
-        submit_to_app_store: false
+      - app-store-screenshots/*.png
