@@ -46,6 +46,13 @@ class MemoryRepository {
 
     await database.deleteMemory(id);
 
-    await ImageStorageService.deleteImage(memory.imagePath);
+    final path = memory.imagePath;
+    if (path != null) {
+      await database.transaction(() async {
+        if (!await database.referencesImage(path)) {
+          await ImageStorageService.deleteImage(path);
+        }
+      });
+    }
   }
 }

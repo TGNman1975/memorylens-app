@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'backup_screen.dart';
 import 'statistics_screen.dart';
 
 class SettingsScreen extends StatelessWidget {
@@ -40,10 +41,15 @@ class SettingsScreen extends StatelessWidget {
 
             const Divider(height: 1),
 
-            const ListTile(
-              leading: Icon(Icons.backup),
-              title: Text('Backup & Restore'),
-              subtitle: Text('Coming soon'),
+            ListTile(
+              leading: const Icon(Icons.backup),
+              title: const Text('Backup & Restore'),
+              subtitle: const Text('Encrypted backups and reminders'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const BackupScreen()),
+              ),
             ),
 
             const Divider(height: 1),

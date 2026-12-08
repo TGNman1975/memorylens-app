@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -6,6 +8,7 @@ import 'providers/memory_provider.dart';
 import 'repositories/memory_repository.dart';
 import 'screens/home_screen.dart';
 import 'screens/memory_detail_screen.dart';
+import 'services/backup_service.dart';
 import 'services/notification_service.dart';
 import 'theme/app_theme.dart';
 
@@ -27,6 +30,9 @@ Future<void> main() async {
 
   final database = AppDatabase();
   final repository = MemoryRepository(database);
+  await _restoreBackupReminder(database);
+  unawaited(_restoreMemoryReminders(database));
+  unawaited(_recoverInterruptedRestore(database));
 
   runApp(
     ChangeNotifierProvider(
@@ -34,6 +40,35 @@ Future<void> main() async {
       child: MemoryLensApp(initialMemoryId: launchedMemoryId),
     ),
   );
+}
+
+Future<void> _recoverInterruptedRestore(AppDatabase database) async {
+  try {
+    await BackupService(database).recoverInterruptedRestore();
+  } catch (_) {
+    // The library is usable even when cleanup has to wait until next launch.
+  }
+}
+
+Future<void> _restoreBackupReminder(AppDatabase database) async {
+  try {
+    final state = await database.getBackupState();
+    await NotificationService.syncBackupReminder(
+      BackupCadence.values.byName(state.read<String>('cadence')),
+    );
+  } catch (_) {
+    // A notification provider failure must not prevent app startup.
+  }
+}
+
+Future<void> _restoreMemoryReminders(AppDatabase database) async {
+  try {
+    await NotificationService.syncFutureMemoryReminders(
+      await database.getAllMemories(),
+    );
+  } catch (_) {
+    // Stored reminders can be scheduled on a later launch.
+  }
 }
 
 void _openMemoryFromNotification(int memoryId) {

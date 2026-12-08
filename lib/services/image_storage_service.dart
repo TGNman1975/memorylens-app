@@ -15,10 +15,7 @@ class ImageStorageService {
     final appDirectory = await getApplicationDocumentsDirectory();
 
     final photoDirectory = Directory(
-      p.join(
-        appDirectory.path,
-        _photoDirectoryName,
-      ),
+      p.join(appDirectory.path, _photoDirectoryName),
     );
 
     if (!await photoDirectory.exists()) {
@@ -30,12 +27,7 @@ class ImageStorageService {
     final fileName =
         'memory_${DateTime.now().microsecondsSinceEpoch}$extension';
 
-    final destination = File(
-      p.join(
-        photoDirectory.path,
-        fileName,
-      ),
-    );
+    final destination = File(p.join(photoDirectory.path, fileName));
 
     final savedFile = await source.copy(destination.path);
 
@@ -60,43 +52,50 @@ class ImageStorageService {
 
     final appDirectory = await getApplicationDocumentsDirectory();
 
-    final relativePath = p.relative(
-      imagePath,
-      from: appDirectory.path,
-    );
+    if (!p.isWithin(appDirectory.path, imagePath)) return imagePath;
 
-    return relativePath;
+    final relativePath = p.relative(imagePath, from: appDirectory.path);
+
+    return p.posix.joinAll(p.split(relativePath));
   }
 
   /// Resolves a database path into the current device's absolute path.
   ///
   /// Supports both new relative paths and legacy absolute paths.
-  static Future<File?> resolveImageFile(String? storedPath) async {
+  static Future<File?> resolveImageFile(
+    String? storedPath, {
+    Directory? documents,
+  }) async {
     if (storedPath == null || storedPath.isEmpty) {
       return null;
     }
 
     // Legacy absolute path.
-    if (p.isAbsolute(storedPath)) {
+    if (p.isAbsolute(storedPath) || storedPath.startsWith('/')) {
       final legacyFile = File(storedPath);
 
       if (await legacyFile.exists()) {
         return legacyFile;
       }
 
+      final segments = storedPath.replaceAll('\\', '/').split('/');
+      if (segments.length < 3 ||
+          segments[segments.length - 3] != 'Documents' ||
+          segments[segments.length - 2] != _photoDirectoryName) {
+        return null;
+      }
+      storedPath = '$_photoDirectoryName/${segments.last}';
+    }
+
+    final appDirectory = documents ?? await getApplicationDocumentsDirectory();
+    final segments = storedPath.replaceAll('\\', '/').split('/');
+    if (segments.any((part) => part.isEmpty || part == '.' || part == '..')) {
       return null;
     }
 
-    final appDirectory = await getApplicationDocumentsDirectory();
+    final file = File(p.join(appDirectory.path, p.joinAll(segments)));
 
-    final file = File(
-      p.join(
-        appDirectory.path,
-        storedPath,
-      ),
-    );
-
-    if (await file.exists()) {
+    if (p.isWithin(appDirectory.path, file.path) && await file.exists()) {
       return file;
     }
 

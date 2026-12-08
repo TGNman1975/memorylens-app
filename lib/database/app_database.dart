@@ -14,7 +14,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase() : super(_openConnection());
 
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 4;
 
   AppDatabase.forTesting(super.e);
 
@@ -69,6 +69,7 @@ class AppDatabase extends _$AppDatabase {
       await transaction(() async {
         await m.createAll();
         await _seedFolders();
+        await _createBackupState();
       });
     },
     onUpgrade: (Migrator m, int from, int to) async {
@@ -81,11 +82,50 @@ class AppDatabase extends _$AppDatabase {
           await m.addColumn(memories, memories.folderId);
           await _seedFolders();
         }
+        if (from < 4) await _createBackupState();
       });
     },
     beforeOpen: (_) async {
       await customStatement('PRAGMA foreign_keys = ON');
     },
+  );
+
+  Future<void> _createBackupState() async {
+    await customStatement('''
+      CREATE TABLE backup_state (
+        id INTEGER PRIMARY KEY CHECK (id = 1),
+        revision INTEGER NOT NULL DEFAULT 0,
+        exported_revision INTEGER,
+        exported_at INTEGER,
+        cadence TEXT NOT NULL DEFAULT 'weekly'
+      )
+    ''');
+    await customStatement('INSERT INTO backup_state (id) VALUES (1)');
+    for (final table in ['memories', 'folders']) {
+      for (final action in ['INSERT', 'UPDATE', 'DELETE']) {
+        await customStatement('''
+          CREATE TRIGGER backup_${table}_${action.toLowerCase()}
+          AFTER $action ON $table BEGIN
+            UPDATE backup_state SET revision = revision + 1 WHERE id = 1;
+          END
+        ''');
+      }
+    }
+  }
+
+  Future<QueryRow> getBackupState() =>
+      customSelect('SELECT * FROM backup_state WHERE id = 1').getSingle();
+
+  Future<void> setBackupCadence(String cadence) => customStatement(
+    '''UPDATE backup_state SET revision = revision + (cadence != ?),
+       cadence = ? WHERE id = 1''',
+    [cadence, cadence],
+  );
+
+  Future<void> recordBackupExport(int revision, int now) => customStatement(
+    '''UPDATE backup_state SET exported_revision = ?, exported_at = ?
+       WHERE id = 1''',
+    [revision, now],
   );
 
   Future<int> addMemory(MemoriesCompanion memory) {
@@ -111,6 +151,13 @@ class AppDatabase extends _$AppDatabase {
   Future<void> deleteMemory(int id) {
     return (delete(memories)..where((tbl) => tbl.id.equals(id))).go();
   }
+
+  Future<bool> referencesImage(String path) async =>
+      (await (select(memories)
+            ..where((row) => row.imagePath.equals(path))
+            ..limit(1))
+          .getSingleOrNull()) !=
+      null;
 }
 
 LazyDatabase _openConnection() {
