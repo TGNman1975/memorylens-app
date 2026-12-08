@@ -2,7 +2,7 @@ name: memory_lens
 description: "MemoryLens — save it, forget it."
 publish_to: 'none'
 
-version: 1.0.0+5
+version: 1.0.0+6
 
 environment:
   sdk: ^3.12.2
@@ -27,6 +27,7 @@ dependencies:
   flutter_timezone: ^5.1.0
   cryptography: ^2.9.0
   crypto: ^3.0.8
+  url_launcher: ^6.3.2
 
 dev_dependencies:
   flutter_test:

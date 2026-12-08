@@ -1,6 +1,6 @@
 workflows:
-  memorylens-build-5:
-    name: MemoryLens 1.0.0 build 5
+  memorylens-build-6:
+    name: MemoryLens 1.0.0 build 6
     instance_type: mac_mini_m2
     max_build_duration: 60
     integrations:
@@ -21,7 +21,7 @@ workflows:
       - name: Build signed IPA
         script: |
           flutter build ipa --release \
-            --build-name=1.0.0 --build-number=5 \
+            --build-name=1.0.0 --build-number=6 \
             --export-options-plist="$HOME/export_options.plist"
     artifacts:
       - build/ios/ipa/*.ipa

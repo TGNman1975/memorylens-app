@@ -1,10 +1,33 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import 'backup_screen.dart';
 import 'statistics_screen.dart';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
+
+  static final _privacyPolicyUrl = Uri.https(
+    'lifepebble-apps.contentrain5.chatgpt.site',
+    '/privacy.html',
+  );
+
+  Future<void> _openPrivacyPolicy(BuildContext context) async {
+    var opened = false;
+    try {
+      opened = await launchUrl(
+        _privacyPolicyUrl,
+        mode: LaunchMode.externalApplication,
+      );
+    } on Exception {
+      // A browser may be unavailable on the device.
+    }
+    if (!opened && context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Could not open the privacy policy.')),
+      );
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -70,6 +93,12 @@ class SettingsScreen extends StatelessWidget {
               leading: Icon(Icons.info_outline),
               title: Text('About MemoryLens'),
               subtitle: Text('Version 1.0'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.privacy_tip_outlined),
+              title: const Text('Privacy Policy'),
+              trailing: const Icon(Icons.open_in_new),
+              onTap: () => _openPrivacyPolicy(context),
             ),
           ],
         ),
