@@ -11,8 +11,8 @@ workflows:
         script: |
           set -e
           flutter pub get --enforce-lockfile
-          printf 'EXCLUDED_ARCHS[sdk=iphonesimulator*] = x86_64\n' > /tmp/memorylens-simulator.xcconfig
-          XCODE_XCCONFIG_FILE=/tmp/memorylens-simulator.xcconfig flutter build ios --simulator --debug --no-pub --no-codesign
+          printf 'ARCHS = arm64\nEXCLUDED_ARCHS = x86_64\n' > /tmp/memorylens-simulator.xcconfig
+          XCODE_XCCONFIG_FILE=/tmp/memorylens-simulator.xcconfig flutter build ios --simulator --debug --no-pub --no-codesign --verbose
       - name: Capture iPhone and iPad screenshots
         script: |
           set -euo pipefail
